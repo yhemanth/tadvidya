@@ -74,6 +74,31 @@ The development setup uses [the frontend on port 3000](http://localhost:3000/), 
 
 A fresh database has an empty catalog. The repository includes three demonstration records in [`mock-song-service.js`](src/web/tadvidya/src/shared/mock-song-service.js). To use them with the live app, POST each full song record without its fixture ID and let PostgreSQL assign the ID. During the local launch, all three were loaded into a dedicated database, and the frontend response and the API’s listing, search, and details were verified. The crawler and parser currently use hard-coded local paths and were outside that verification.
 
+## End-to-end regression tests
+
+Run these tests against the React app, API, and a disposable PostgreSQL database before changing the backend. The Python suite talks to the real API and drives the React app in Chromium. Run the same suite against the replacement API once it is wired up to the frontend.
+
+From the repository root, with the stack running as described above:
+
+```sh
+python3 -m venv /tmp/tadvidya-e2e
+source /tmp/tadvidya-e2e/bin/activate
+python -m pip install -r tests/e2e/requirements.txt
+python -m playwright install chromium
+python -B -m unittest discover -s tests/e2e -v
+```
+
+The suite covers creating songs, reading back their details, title ordering, case-sensitive substring search, empty search results, and the missing-song response. In the browser it covers browsing, filtering, opening a song, reading its metadata and lyrics, and returning home.
+
+Each run creates two uniquely named songs through the API. They remain in the database because the catalog has no delete endpoint. Use `TADVIDYA_WEB_URL` and `TADVIDYA_API_URL` to point the tests at a different instance. Point React at that API and allow the frontend origin in the API’s CORS settings.
+
+On older macOS versions where the bundled Playwright runtime fails to start, use the Node 22 runtime from the frontend setup and an installed Google Chrome browser. This is the command used to verify the suite on the development Mac.
+
+```sh
+PLAYWRIGHT_NODEJS_PATH="$(command -v node)" TADVIDYA_BROWSER_CHANNEL=chrome \
+  python -B -m unittest discover -s tests/e2e -v
+```
+
 ## What this app can teach
 
 - **Make setup repeatable.** Launching the app required coordinating the browser, API, and database, plus working around two legacy build tools. A repeatable way to start the stack and load sample data would make day-to-day changes easier to test.
