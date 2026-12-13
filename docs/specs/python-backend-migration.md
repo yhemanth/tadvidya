@@ -64,6 +64,14 @@ The [read-only preview](../../README.md#fastapi-read-only-preview) runs on port 
 
 This checkpoint used a copy of the Play-managed schema. Song creation, the Alembic baseline, and the full React regression run against FastAPI are still part of the next implementation steps.
 
+## Resume here
+
+Continue on `migration/python-backend` from the verified read-only implementation in `e1b8b8d`. The project virtual environment at `src/python/backend/.venv` was synced against `uv.lock` and verified locally. Use the [preview setup](../../README.md#fastapi-read-only-preview) to start FastAPI when needed, with `TADVIDYA_DATABASE_URL` pointing at a disposable PostgreSQL database.
+
+1. Implement `POST /v1/songs` in [the FastAPI service](../../src/python/backend/tadvidya_api.py). Use the existing importer payload and PostgreSQL-generated IDs. Return `200` with the created song, preserve optional empty strings, return field-specific `400` responses for invalid input, and return `409` for duplicate titles. Verify that rejected requests leave the catalog unchanged.
+2. Run the [existing end-to-end suite](../../tests/e2e/test_catalog.py) against FastAPI on port `9000` so React uses its current API address. Exercise the actual importer and add regression coverage for empty strings, search wildcard escaping, and the new error responses.
+3. Build and verify the Alembic baseline against a fresh database and a copy of the Play-managed schema before rehearsing cutover.
+
 ## Acceptance criteria
 
 - The same regression suite passes against Scala and FastAPI with real PostgreSQL.
