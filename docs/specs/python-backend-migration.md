@@ -36,6 +36,28 @@ Preserve the current column names, nullability, unique title constraint, and plu
 3. **Verify both implementations.** Run the same suite against each backend with separate disposable databases. Use the API address expected by React when running the browser checks, and exercise the importer’s existing payload against Python. Rehearse the switch with a copy of an existing catalog as well as a freshly initialized database. Verify that an existing song keeps the same ID and that a new song receives a distinct ID.
 4. **Switch the service and retain a rollback path.** Back up PostgreSQL before switching. Serve FastAPI at the address already used by React and the importer. Keep Scala runnable through the cutover and confirm during rehearsal that it can read a song created by Python. If a rollback is needed, switch the API address back to Scala and use the same database so songs written after the switch remain available.
 
+## Scala baseline
+
+On 2026-12-13, all four existing regression tests passed against Scala at commit `0325e1a`, React, and an empty PostgreSQL database created for this run. Both Play schema evolutions applied. The test suite populated its own fixtures.
+
+To repeat the run, follow the [local setup](../../README.md#run-it-locally) with a fresh database and a `tadvidya` schema. Change the database name in the Scala JDBC URL to point to that database, then start Scala on port `9000` and React on port `3000`. The command used on the development Mac was:
+
+```sh
+PLAYWRIGHT_NODEJS_PATH="$(command -v node)" TADVIDYA_BROWSER_CHANNEL=chrome \
+  python -B -m unittest discover -s tests/e2e -v
+```
+
+| Probe outside the existing suite | Observed Scala behavior |
+| --- | --- |
+| Create a fixture using the importer's `Song` and `SongAdderStep` | The POST without a browser `Origin` returned `200`. Empty strings for raagam, taalam, and lyrics persisted as empty strings. An empty raagam appeared as an empty string in the summary. |
+| Repeat the same POST | Duplicate title returned `500`. Exactly one record remained. |
+| POST incomplete JSON syntax | Returned `400`. |
+| POST valid JSON without the required composer | Returned `500`. No song was created. |
+| Search titles ending in `100%`, `100X`, `A_B`, and `AXB` | PostgreSQL `LIKE` treated `%` and `_` as wildcards. A backslash before either character matched that character literally. |
+| Send a POST preflight from `http://localhost:3000` | Returned `200` and allowed the React origin. |
+
+For the Python parity checks, add coverage for the importer’s empty strings and the existing search wildcard behavior. The Scala `500` responses above are error-handling gaps. Proposed Python responses are `409` for duplicate titles, `400` for malformed JSON, and `422` for a valid payload that fails field validation. Verify that rejected requests leave the catalog unchanged.
+
 ## Acceptance criteria
 
 - The same regression suite passes against Scala and FastAPI with real PostgreSQL.
