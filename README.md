@@ -74,6 +74,19 @@ The development setup uses [the frontend on port 3000](http://localhost:3000/), 
 
 A fresh database has an empty catalog. The repository includes three demonstration records in [`mock-song-service.js`](src/web/tadvidya/src/shared/mock-song-service.js). To use them with the live app, POST each full song record without its fixture ID and let PostgreSQL assign the ID. During the local launch, all three were loaded into a dedicated database, and the frontend response and the API’s listing, search, and details were verified. The crawler and parser currently use hard-coded local paths and were outside that verification.
 
+## FastAPI read-only preview
+
+The [Python backend](src/python/backend) can serve the catalog from an existing PostgreSQL database on port 9001 alongside Scala. Use a disposable database with the Play schema evolutions already applied and some songs loaded. The preview provides list, search, and song details. The importer and the full end-to-end suite still use Scala for song creation.
+
+```sh
+cd src/python/backend
+uv sync --locked
+TADVIDYA_DATABASE_URL='postgresql+psycopg://USER:PASSWORD@127.0.0.1:5432/DATABASE' \
+  uv run --locked python -B -m uvicorn tadvidya_api:app --host 127.0.0.1 --port 9001
+```
+
+Use [the API reference](http://localhost:9001/docs) or request `http://localhost:9001/v1/songs` to try the preview. It accepts browser requests from `http://localhost:3000` by default. Set `TADVIDYA_WEB_URL` if your frontend uses a different origin.
+
 ## End-to-end regression tests
 
 Run these tests against the React app, API, and a disposable PostgreSQL database before changing the backend. The Python suite talks to the real API and drives the React app in Chromium. Run the same suite against the replacement API once it is wired up to the frontend.

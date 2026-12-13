@@ -58,6 +58,12 @@ PLAYWRIGHT_NODEJS_PATH="$(command -v node)" TADVIDYA_BROWSER_CHANNEL=chrome \
 
 For the Python parity checks, add coverage for the importer’s empty strings and the existing search wildcard behavior. The Scala `500` responses above are error-handling gaps. The Python API should return `409 Conflict` for a duplicate title and `400 Bad Request` for malformed JSON or a payload with missing or invalid fields. For field errors, identify the affected field and explain the problem, such as “composer is required.” Verify that rejected requests leave the catalog unchanged.
 
+## FastAPI read checkpoint
+
+The [read-only preview](../../README.md#fastapi-read-only-preview) runs on port `9001` alongside Scala on `9000`. On 2026-12-13, both services returned matching list, search, and detail responses against separate PostgreSQL databases containing the same seven rows. Checks covered title order, case sensitivity, wildcard escaping, omitted nulls, preserved empty strings, and the missing-song `404`. Chrome successfully fetched all three endpoints from the React origin. FastAPI also returned `400` for missing or invalid read parameters.
+
+This checkpoint used a copy of the Play-managed schema. Song creation, the Alembic baseline, and the full React regression run against FastAPI are still part of the next implementation steps.
+
 ## Acceptance criteria
 
 - The same regression suite passes against Scala and FastAPI with real PostgreSQL.
