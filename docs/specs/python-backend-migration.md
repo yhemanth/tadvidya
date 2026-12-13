@@ -56,7 +56,7 @@ PLAYWRIGHT_NODEJS_PATH="$(command -v node)" TADVIDYA_BROWSER_CHANNEL=chrome \
 | Search titles ending in `100%`, `100X`, `A_B`, and `AXB` | PostgreSQL `LIKE` treated `%` and `_` as wildcards. A backslash before either character matched that character literally. |
 | Send a POST preflight from `http://localhost:3000` | Returned `200` and allowed the React origin. |
 
-For the Python parity checks, add coverage for the importer’s empty strings and the existing search wildcard behavior. The Scala `500` responses above are error-handling gaps. Proposed Python responses are `409` for duplicate titles, `400` for malformed JSON, and `422` for a valid payload that fails field validation. Verify that rejected requests leave the catalog unchanged.
+For the Python parity checks, add coverage for the importer’s empty strings and the existing search wildcard behavior. The Scala `500` responses above are error-handling gaps. The Python API should return `409 Conflict` for a duplicate title and `400 Bad Request` for malformed JSON or a payload with missing or invalid fields. For field errors, identify the affected field and explain the problem, such as “composer is required.” Verify that rejected requests leave the catalog unchanged.
 
 ## Acceptance criteria
 
