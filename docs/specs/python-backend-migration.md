@@ -60,17 +60,25 @@ For the Python parity checks, add coverage for the importer’s empty strings an
 
 ## FastAPI read checkpoint
 
-The [read-only preview](../../README.md#fastapi-read-only-preview) runs on port `9001` alongside Scala on `9000`. On 2026-12-13, both services returned matching list, search, and detail responses against separate PostgreSQL databases containing the same seven rows. Checks covered title order, case sensitivity, wildcard escaping, omitted nulls, preserved empty strings, and the missing-song `404`. Chrome successfully fetched all three endpoints from the React origin. FastAPI also returned `400` for missing or invalid read parameters.
+On 2026-12-13, the [FastAPI preview](../../README.md#fastapi-backend-preview) ran on port `9001` alongside Scala on `9000`. Both services returned matching list, search, and detail responses against separate PostgreSQL databases containing the same seven rows. Checks covered title order, case sensitivity, wildcard escaping, omitted nulls, preserved empty strings, and the missing-song `404`. Chrome successfully fetched all three endpoints from the React origin. FastAPI also returned `400` for missing or invalid read parameters.
 
-This checkpoint used a copy of the Play-managed schema. Song creation, the Alembic baseline, and the full React regression run against FastAPI are still part of the next implementation steps.
+This checkpoint used a copy of the Play-managed schema.
+
+## FastAPI song creation checkpoint
+
+On 2026-12-19, the expanded nine-test regression suite passed against both Scala and FastAPI using separate copies of the Play-managed catalog. Both runs used the React app on port `3000` and the selected API on port `9000`. The [README](../../README.md#end-to-end-regression-tests) documents how to select Scala’s legacy error expectations.
+
+FastAPI now creates songs through `POST /v1/songs` with HTTP `200` and PostgreSQL-generated IDs. Field validation and malformed JSON return `400`, and duplicate titles return `409`. The tests confirm that rejected requests leave the catalog intact, optional empty strings round-trip, null optional fields are omitted, PostgreSQL search wildcards are preserved, and the browser can preflight a POST.
+
+The existing importer’s `SongAdderStep` also created and retrieved a fixture through FastAPI. A separate concurrent duplicate check returned one `200` and three `409` responses. All seven original baseline records retained their IDs and contents in both disposable databases.
 
 ## Resume here
 
-Continue on `migration/python-backend` from the verified read-only implementation in `e1b8b8d`. The project virtual environment at `src/python/backend/.venv` was synced against `uv.lock` and verified locally. Use the [preview setup](../../README.md#fastapi-read-only-preview) to start FastAPI when needed, with `TADVIDYA_DATABASE_URL` pointing at a disposable PostgreSQL database.
+Continue on `migration/python-backend`. Use the [preview setup](../../README.md#fastapi-backend-preview) to start FastAPI when needed, with `TADVIDYA_DATABASE_URL` pointing at a disposable PostgreSQL database. The project uses `src/python/backend/.venv` and the regression suite can use `tests/e2e/.venv`.
 
-1. Implement `POST /v1/songs` in [the FastAPI service](../../src/python/backend/tadvidya_api.py). Use the existing importer payload and PostgreSQL-generated IDs. Return `200` with the created song, preserve optional empty strings, return field-specific `400` responses for invalid input, and return `409` for duplicate titles. Verify that rejected requests leave the catalog unchanged.
-2. Run the [existing end-to-end suite](../../tests/e2e/test_catalog.py) against FastAPI on port `9000` so React uses its current API address. Exercise the actual importer and add regression coverage for empty strings, search wildcard escaping, and the new error responses.
-3. Build and verify the Alembic baseline against a fresh database and a copy of the Play-managed schema before rehearsing cutover.
+1. Build an Alembic baseline that reproduces the existing `tadvidya.songs` table, including its ID sequence, unique title constraint, and column nullability.
+2. Verify fresh initialization and adoption of a copy of the Play-managed schema. Compare the actual schema before marking the baseline as applied. Preserve existing song IDs and sequence state.
+3. Run the regression suite against the initialized and adopted databases, then rehearse cutover and rollback as described above.
 
 ## Acceptance criteria
 

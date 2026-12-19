@@ -74,18 +74,18 @@ The development setup uses [the frontend on port 3000](http://localhost:3000/), 
 
 A fresh database has an empty catalog. The repository includes three demonstration records in [`mock-song-service.js`](src/web/tadvidya/src/shared/mock-song-service.js). To use them with the live app, POST each full song record without its fixture ID and let PostgreSQL assign the ID. During the local launch, all three were loaded into a dedicated database, and the frontend response and the API’s listing, search, and details were verified. The crawler and parser currently use hard-coded local paths and were outside that verification.
 
-## FastAPI read-only preview
+## FastAPI backend preview
 
-The [Python backend](src/python/backend) can serve the catalog from an existing PostgreSQL database on port 9001 alongside Scala. Use a disposable database with the Play schema evolutions already applied and some songs loaded. The preview provides list, search, and song details. The importer and the full end-to-end suite still use Scala for song creation.
+The [Python backend](src/python/backend) supports listing, searching, reading, and creating songs using the Play-managed PostgreSQL schema. Use a disposable database with the existing Play evolutions applied. Start FastAPI on port 9000 for the importer or the browser regression suite, or use port 9001 to run it alongside Scala.
 
 ```sh
 cd src/python/backend
 uv sync --locked
 TADVIDYA_DATABASE_URL='postgresql+psycopg://USER:PASSWORD@127.0.0.1:5432/DATABASE' \
-  uv run --locked python -B -m uvicorn tadvidya_api:app --host 127.0.0.1 --port 9001
+  uv run --locked python -B -m uvicorn tadvidya_api:app --host 127.0.0.1 --port 9000
 ```
 
-Use [the API reference](http://localhost:9001/docs) or request `http://localhost:9001/v1/songs` to try the preview. It accepts browser requests from `http://localhost:3000` by default. Set `TADVIDYA_WEB_URL` if your frontend uses a different origin.
+Use [the API reference](http://localhost:9000/docs) or request `http://localhost:9000/v1/songs` to try the preview. It accepts browser requests from `http://localhost:3000` by default. Set `TADVIDYA_WEB_URL` if your frontend uses a different origin.
 
 ## End-to-end regression tests
 
@@ -94,16 +94,16 @@ Run these tests against the React app, API, and a disposable PostgreSQL database
 From the repository root, with the stack running as described above:
 
 ```sh
-python3 -m venv /tmp/tadvidya-e2e
-source /tmp/tadvidya-e2e/bin/activate
-python -m pip install -r tests/e2e/requirements.txt
+uv venv tests/e2e/.venv
+source tests/e2e/.venv/bin/activate
+uv pip install -r tests/e2e/requirements.txt
 python -m playwright install chromium
 python -B -m unittest discover -s tests/e2e -v
 ```
 
-The suite covers creating songs, reading back their details, title ordering, case-sensitive substring search, empty search results, and the missing-song response. In the browser it covers browsing, filtering, opening a song, reading its metadata and lyrics, and returning home.
+The suite covers creating songs, reading back their details, title ordering, case-sensitive substring search and wildcard escaping, missing songs, and validation and duplicate responses. In the browser it covers browsing, filtering, opening a song, reading its metadata and lyrics, and returning home. Set `TADVIDYA_API_IMPLEMENTATION=scala` when running against Scala to check its original error responses.
 
-Each run creates two uniquely named songs through the API. They remain in the database because the catalog has no delete endpoint. Use `TADVIDYA_WEB_URL` and `TADVIDYA_API_URL` to point the tests at a different instance. Point React at that API and allow the frontend origin in the API’s CORS settings.
+Each run creates uniquely named songs through the API. They remain in the database because the catalog has no delete endpoint. Use `TADVIDYA_WEB_URL` and `TADVIDYA_API_URL` to point the tests at a different instance. Point React at that API and allow the frontend origin in the API’s CORS settings.
 
 On older macOS versions where the bundled Playwright runtime fails to start, use the Node 22 runtime from the frontend setup and an installed Google Chrome browser. This is the command used to verify the suite on the development Mac.
 

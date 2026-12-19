@@ -7,6 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 FRONTEND_URL = os.environ.get("TADVIDYA_WEB_URL", "http://localhost:3000").rstrip("/")
 API_URL = os.environ.get("TADVIDYA_API_URL", "http://localhost:9000").rstrip("/")
+API_IMPLEMENTATION = os.environ.get("TADVIDYA_API_IMPLEMENTATION", "python")
 SONGS_PATH = "/v1/songs"
 
 
@@ -31,6 +32,8 @@ class CatalogRegressionTests(unittest.TestCase):
             timeout=10_000,
         )
         cls.addClassCleanup(cls.api.dispose)
+        cls.importer_api = playwright.request.new_context(base_url=API_URL, timeout=10_000)
+        cls.addClassCleanup(cls.importer_api.dispose)
 
         cls.marker = f"Tadvidya E2E {uuid4().hex}"
         cls.full_song = {
@@ -80,6 +83,19 @@ class CatalogRegressionTests(unittest.TestCase):
                 self.assertEqual(ok_json(response), created)
         self.assertNotEqual(self.created_full["id"], self.created_minimal["id"])
 
+    def test_api_generates_id_and_omits_explicit_null_fields(self):
+        payload = {
+            "title": f"Null fields {uuid4().hex}",
+            "composer": "Regression Composer",
+            "language": "Telugu",
+        }
+        created = ok_json(self.api.post(SONGS_PATH, data={
+            **payload, "id": 0, "raagam": None, "taalam": None, "lyrics": None,
+        }))
+        self.assertGreater(created["id"], 0)
+        self.assertEqual(created, {"id": created["id"], **payload})
+        self.assertEqual(ok_json(self.api.get(f"{SONGS_PATH}/{created['id']}")), created)
+
     def test_api_lists_and_filters_title_sorted_summaries(self):
         songs = ok_json(self.api.get(SONGS_PATH))
         our_songs = [song for song in songs if song["title"].startswith(self.marker)]
@@ -98,6 +114,78 @@ class CatalogRegressionTests(unittest.TestCase):
 
     def test_api_returns_404_for_missing_song(self):
         self.assertEqual(self.api.get(f"{SONGS_PATH}/0").status, 404)
+
+    def test_importer_payload_preserves_empty_strings_and_generated_id(self):
+        payload = {
+            "title": f"Importer {uuid4().hex}",
+            "composer": "Unknown",
+            "language": "Unknown",
+            "raagam": "",
+            "taalam": "",
+            "lyrics": "",
+        }
+        created = ok_json(self.importer_api.post(SONGS_PATH, data=payload))
+        song_id = created["id"]
+        self.assertIs(type(song_id), int)
+        self.assertGreater(song_id, 0)
+        self.assertEqual(created, {"id": song_id, **payload})
+        self.assertEqual(ok_json(self.api.get(f"{SONGS_PATH}/{song_id}")), created)
+        self.assertEqual(
+            ok_json(self.api.get(f"{SONGS_PATH}/search", params={"q": payload["title"]})),
+            [{"id": song_id, "title": payload["title"], "raagam": "", "composer": "Unknown"}],
+        )
+
+    def test_search_preserves_postgres_wildcards_and_escaping(self):
+        prefix = f"Wildcard {uuid4().hex}"
+        for suffix in ("100%", "100X", "A_B", "AXB"):
+            ok_json(self.api.post(SONGS_PATH, data={
+                "title": f"{prefix} {suffix}",
+                "composer": "Regression Composer",
+                "language": "Telugu",
+            }))
+
+        for query, expected in (
+            ("100%", {"100%", "100X"}),
+            ("A_B", {"A_B", "AXB"}),
+            (r"100\%", {"100%"}),
+            (r"A\_B", {"A_B"}),
+        ):
+            with self.subTest(query=query):
+                results = ok_json(self.api.get(f"{SONGS_PATH}/search", params={"q": f"{prefix} {query}"}))
+                self.assertEqual({song["title"] for song in results}, {f"{prefix} {title}" for title in expected})
+
+    def test_invalid_and_duplicate_requests_leave_catalog_unchanged(self):
+        before = ok_json(self.api.get(SONGS_PATH))
+        is_scala = API_IMPLEMENTATION == "scala"
+        invalid_prefix = f"Invalid {uuid4().hex}"
+        invalid_payloads = (
+            ({"title": invalid_prefix, "language": "Sanskrit"}, "composer"),
+            ({"title": invalid_prefix, "composer": [], "language": "Sanskrit"}, "composer"),
+            ({"title": invalid_prefix, "composer": "Test", "language": "Sanskrit", "id": []}, "id"),
+        )
+        for payload, field in invalid_payloads:
+            with self.subTest(payload=payload):
+                response = self.api.post(SONGS_PATH, data=payload)
+                self.assertEqual(response.status, 500 if is_scala else 400)
+                if not is_scala:
+                    errors = response.json()["detail"]
+                    self.assertTrue(any(error["field"] == field and error["message"] for error in errors))
+
+        malformed = self.api.post(
+            SONGS_PATH, data=b'{"title":', headers={"Content-Type": "application/json"}
+        )
+        self.assertEqual(malformed.status, 400)
+        duplicate = self.api.post(SONGS_PATH, data=self.full_song)
+        self.assertEqual(duplicate.status, 500 if is_scala else 409)
+        self.assertEqual(ok_json(self.api.get(SONGS_PATH)), before)
+
+    def test_browser_origin_can_preflight_song_creation(self):
+        response = self.api.fetch(SONGS_PATH, method="OPTIONS", headers={
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        })
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.headers["access-control-allow-origin"], FRONTEND_URL)
 
     def test_browser_browses_searches_and_reads_song_details(self):
         channel = os.environ.get("TADVIDYA_BROWSER_CHANNEL")
