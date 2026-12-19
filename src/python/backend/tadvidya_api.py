@@ -67,13 +67,16 @@ class SongDetail(SongCreate):
     id: int
 
 
+def database_url() -> str:
+    url = os.environ.get("TADVIDYA_DATABASE_URL")
+    if not url:
+        raise RuntimeError("Set TADVIDYA_DATABASE_URL to a PostgreSQL connection URL.")
+    return url
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    database_url = os.environ.get("TADVIDYA_DATABASE_URL")
-    if not database_url:
-        raise RuntimeError("Set TADVIDYA_DATABASE_URL to a PostgreSQL connection URL.")
-
-    engine = create_engine(database_url)
+    engine = create_engine(database_url())
     app.state.sessions = sessionmaker(engine)
     try:
         yield

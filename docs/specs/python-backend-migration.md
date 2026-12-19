@@ -72,13 +72,21 @@ FastAPI now creates songs through `POST /v1/songs` with HTTP `200` and PostgreSQ
 
 The existing importer’s `SongAdderStep` also created and retrieved a fixture through FastAPI. A separate concurrent duplicate check returned one `200` and three `409` responses. All seven original baseline records retained their IDs and contents in both disposable databases.
 
+## Alembic baseline checkpoint
+
+On 2026-12-19, Alembic revision `0001_catalog` initialized an empty PostgreSQL database and was recorded in a separate copy of the Play-managed catalog through the checked adoption command. Both databases passed `alembic check` with no pending schema changes and all nine API and browser regression tests.
+
+Adoption verified the existing columns, constraints, indexes, and owned ID sequence before stamping. All seven original records, their IDs, the sequence state at adoption, and Play’s migration history were preserved. Subsequent song creation generated distinct IDs beyond the highest existing ID. Separate probes with an extra column and an ID sequence behind the existing records were rejected without recording an Alembic revision.
+
+The [README](../../README.md#fastapi-backend-preview) describes the commands for initializing or adopting a database and checking its schema.
+
 ## Resume here
 
 Continue on `migration/python-backend`. Use the [preview setup](../../README.md#fastapi-backend-preview) to start FastAPI when needed, with `TADVIDYA_DATABASE_URL` pointing at a disposable PostgreSQL database. The project uses `src/python/backend/.venv` and the regression suite can use `tests/e2e/.venv`.
 
-1. Build an Alembic baseline that reproduces the existing `tadvidya.songs` table, including its ID sequence, unique title constraint, and column nullability.
-2. Verify fresh initialization and adoption of a copy of the Play-managed schema. Compare the actual schema before marking the baseline as applied. Preserve existing song IDs and sequence state.
-3. Run the regression suite against the initialized and adopted databases, then rehearse cutover and rollback as described above.
+1. Rehearse cutover on a disposable copy of the existing catalog. Back it up, verify and adopt its schema, and run Scala and then FastAPI at the address React and the importer already use.
+2. Create songs through FastAPI and rehearse switching back to Scala against the same database. Verify that Scala can read the Python-created songs with their IDs and contents intact, then return to FastAPI.
+3. Record the rehearsal results and update the normal local setup to use FastAPI and Alembic. Keep Scala available for the rollback rehearsal before merging the migration branch.
 
 ## Acceptance criteria
 

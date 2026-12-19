@@ -76,13 +76,32 @@ A fresh database has an empty catalog. The repository includes three demonstrati
 
 ## FastAPI backend preview
 
-The [Python backend](src/python/backend) supports listing, searching, reading, and creating songs using the Play-managed PostgreSQL schema. Use a disposable database with the existing Play evolutions applied. Start FastAPI on port 9000 for the importer or the browser regression suite, or use port 9001 to run it alongside Scala.
+The [Python backend](src/python/backend) supports listing, searching, reading, and creating songs. Alembic manages the catalog schema. Start FastAPI on port 9000 for the importer or the browser regression suite, or use port 9001 to run it alongside Scala.
 
 ```sh
 cd src/python/backend
 uv sync --locked
-TADVIDYA_DATABASE_URL='postgresql+psycopg://USER:PASSWORD@127.0.0.1:5432/DATABASE' \
-  uv run --locked python -B -m uvicorn tadvidya_api:app --host 127.0.0.1 --port 9000
+export TADVIDYA_DATABASE_URL='postgresql+psycopg://USER:PASSWORD@127.0.0.1:5432/DATABASE'
+```
+
+For a fresh, empty PostgreSQL database, create the catalog schema through Alembic.
+
+```sh
+uv run --locked python -B -m alembic upgrade head
+```
+
+For a copy of a database initialized by Scala Play, use the checked adoption command first. It compares the existing table, constraints, indexes, and ID sequence with revision `0001_catalog`, then records that revision in `public.alembic_version`. The existing songs and Play migration history are preserved.
+
+```sh
+uv run --locked python -B -m adopt_schema
+uv run --locked python -B -m alembic upgrade head
+```
+
+Once the database is at the latest revision, check the schema against the SQLAlchemy model and start FastAPI.
+
+```sh
+uv run --locked python -B -m alembic check
+uv run --locked python -B -m uvicorn tadvidya_api:app --host 127.0.0.1 --port 9000
 ```
 
 Use [the API reference](http://localhost:9000/docs) or request `http://localhost:9000/v1/songs` to try the preview. It accepts browser requests from `http://localhost:3000` by default. Set `TADVIDYA_WEB_URL` if your frontend uses a different origin.
