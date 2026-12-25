@@ -79,20 +79,25 @@ From the repository root, with the stack running as described above:
 uv venv tests/e2e/.venv
 source tests/e2e/.venv/bin/activate
 uv pip install -r tests/e2e/requirements.txt
+```
+
+For the default Chromium setup, install the browser and run the suite.
+
+```sh
 python -m playwright install chromium
 python -B -m unittest discover -s tests/e2e -v
 ```
 
-The suite covers creating songs, reading back their details, title ordering, case-sensitive substring search and wildcard escaping, missing songs, and validation and duplicate responses. In the browser it covers browsing, filtering, opening a song, reading its metadata and lyrics, and returning home.
-
-Each run creates uniquely named songs through the API. They remain in the database because the catalog has no delete endpoint. Use `TADVIDYA_WEB_URL` and `TADVIDYA_API_URL` to point the tests at a different instance. Point React at that API and allow the frontend origin in the API’s CORS settings.
-
-On older macOS versions where the bundled Playwright runtime fails to start, use the Node 22 runtime from the frontend setup and an installed Google Chrome browser. This is the command used to verify the suite on the development Mac.
+If the Chromium install fails with `dyld: Symbol not found` on older macOS, skip that command. Use Node 22 from the frontend setup and an existing Google Chrome installation to run the suite.
 
 ```sh
 PLAYWRIGHT_NODEJS_PATH="$(command -v node)" TADVIDYA_BROWSER_CHANNEL=chrome \
   python -B -m unittest discover -s tests/e2e -v
 ```
+
+The suite covers creating songs, reading back their details, title ordering, case-sensitive substring search and wildcard escaping, missing songs, and validation and duplicate responses. In the browser it covers browsing, filtering, opening a song, reading its metadata and lyrics, and returning home.
+
+Each run creates uniquely named songs through the API. They remain in the database because the catalog has no delete endpoint. Use `TADVIDYA_WEB_URL` and `TADVIDYA_API_URL` to point the tests at a different instance. Point React at that API and allow the frontend origin in the API’s CORS settings.
 
 ## What this app can teach
 
