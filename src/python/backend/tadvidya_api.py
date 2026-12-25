@@ -132,7 +132,7 @@ def song_summaries(session: Session, query: str | None = None) -> Sequence[RowMa
     ).order_by(Song.title)
 
     if query is not None:
-        # Keep PostgreSQL LIKE wildcards and escaping compatible with Scala.
+        # Preserve the catalog's PostgreSQL LIKE wildcard and escape behavior.
         statement = statement.where(Song.title.like(f"%{query}%"))
 
     return session.execute(statement).mappings().all()

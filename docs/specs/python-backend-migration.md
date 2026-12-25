@@ -27,7 +27,7 @@ FastAPI fits the existing React app and its small JSON API. Typed models and gen
 | `GET /v1/songs/{id}` | Return full song details, omit absent optional fields, and return `404` for a missing song. |
 | `POST /v1/songs` | Accept the importer’s existing JSON payload, generate the ID in PostgreSQL, and return the created record with HTTP `200`. |
 
-Preserve the current column names, nullability, unique title constraint, and plus-delimited lyrics format. Keep browser requests from the React origin working. Check Scala’s behavior on duplicate titles and malformed requests before deciding which error responses should carry forward. [Scala repository](../../src/scala/tadvidya/app/v1/songs/models/SongRepository.scala) · [Play database migrations](../../src/scala/tadvidya/conf/evolutions/tadvidya)
+Preserve the current column names, nullability, unique title constraint, and plus-delimited lyrics format. Keep browser requests from the React origin working. The original Scala repository and Play migrations are available in Git at revision `0a8d361` under `src/scala/tadvidya`.
 
 ## Implementation sequence
 
@@ -40,7 +40,7 @@ Preserve the current column names, nullability, unique title constraint, and plu
 
 On 2026-12-13, all four existing regression tests passed against Scala at commit `0325e1a`, React, and an empty PostgreSQL database created for this run. Both Play schema evolutions applied. The test suite populated its own fixtures.
 
-To repeat the run, create an empty PostgreSQL database and run `CREATE SCHEMA tadvidya` in it. Point the Scala JDBC URL at that database and start Scala on port `9000` using the [Scala setup](../../README.md#scala-rollback-setup). Start React on port `3000` using the [local setup](../../README.md#run-it-locally). The command used on the development Mac was:
+To repeat the Scala baseline, use revision `0325e1a` and its README with an empty PostgreSQL database and a `tadvidya` schema. The command used on the development Mac was:
 
 ```sh
 PLAYWRIGHT_NODEJS_PATH="$(command -v node)" TADVIDYA_BROWSER_CHANNEL=chrome \
@@ -66,7 +66,7 @@ This checkpoint used a copy of the Play-managed schema.
 
 ## FastAPI song creation checkpoint
 
-On 2026-12-19, the expanded nine-test regression suite passed against both Scala and FastAPI using separate copies of the Play-managed catalog. Both runs used the React app on port `3000` and the selected API on port `9000`. The [README](../../README.md#end-to-end-regression-tests) documents how to select Scala’s legacy error expectations.
+On 2026-12-19, the expanded nine-test regression suite passed against both Scala and FastAPI using separate copies of the Play-managed catalog. Both runs used the React app on port `3000` and the selected API on port `9000`. Revision `0a8d361` retains the test setting for Scala’s legacy error expectations.
 
 FastAPI now creates songs through `POST /v1/songs` with HTTP `200` and PostgreSQL-generated IDs. Field validation and malformed JSON return `400`, and duplicate titles return `409`. The tests confirm that rejected requests leave the catalog intact, optional empty strings round-trip, null optional fields are omitted, PostgreSQL search wildcards are preserved, and the browser can preflight a POST.
 
@@ -91,7 +91,13 @@ On 2026-12-25, the switch and rollback passed on a disposable copy of the seven-
 | Scala after rollback | Read the same 24 songs, including importer song `27` with its ID and contents intact. Scala created song `28` using the existing sequence. |
 | FastAPI after switching forward | Read all 25 songs with identical IDs and contents. React displayed both rehearsal songs. PostgreSQL retained the Play and Alembic migration history, and `alembic check` reported no pending changes. |
 
-Each service used the same rehearsal database. The [README](../../README.md#run-it-locally) now uses FastAPI and Alembic for normal development and retains the [Scala rollback setup](../../README.md#scala-rollback-setup). The rehearsal is complete on `migration/python-backend`.
+Each service used the same rehearsal database. Revision `0a8d361` retains the Scala source and rollback instructions for the verified schema baseline.
+
+## FastAPI cutover and Scala retirement
+
+On 2026-12-25, the normal local `tadvidya` database was backed up and adopted at Alembic revision `0001_catalog`. All five existing songs retained their IDs and contents, and the ID sequence and Play migration history were preserved. The API and React now use FastAPI on port `9000` against this catalog. The nine FastAPI regressions ran against the disposable rehearsal database, and read-only API and browser checks verified the normal catalog.
+
+FastAPI is the backend for ongoing development. The Scala service and its test configuration were removed from the active tree. The [README](../../README.md#run-it-locally) documents FastAPI and Alembic, including [adoption for existing Play catalogs](../../README.md#adopt-a-play-managed-database).
 
 ## Acceptance criteria
 

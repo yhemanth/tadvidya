@@ -10,7 +10,6 @@ The home page lists compositions by title and shows their raagam and composer. S
 | --- | --- |
 | [`src/web/tadvidya`](src/web/tadvidya) | React 16 and Create React App frontend. [`App.js`](src/web/tadvidya/src/App.js) defines the list and detail pages, and [`song-service.js`](src/web/tadvidya/src/shared/song-service.js) calls the API. |
 | [`src/python/backend`](src/python/backend) | FastAPI JSON API with SQLAlchemy and PostgreSQL. Alembic manages the catalog schema. |
-| [`src/scala/tadvidya`](src/scala/tadvidya) | Scala Play API retained for rollback. The [Play evolutions](src/scala/tadvidya/conf/evolutions/tadvidya) record the original schema. |
 | [`src/python`](src/python) | The crawler downloads song pages from Karnatik. The parser uses Beautiful Soup to extract metadata and lyrics, then posts each record to the API. |
 | [`crawl_workspace`](crawl_workspace) | Saved Karnatik song index, sampled URLs, and a shell script for generating a sample. |
 
@@ -27,15 +26,14 @@ The importer and the browser share the same API. The browser reads song summarie
 
 The development setup uses [React on port 3000](http://localhost:3000/), FastAPI on port 9000, and PostgreSQL on port 5432. The browser and importer use `http://localhost:9000`. FastAPI allows browser requests from `http://localhost:3000` by default. Set `TADVIDYA_WEB_URL` if your frontend uses a different origin.
 
-1. Start PostgreSQL with a database called `tadvidya`. Use an existing instance or start a dedicated development container. The example uses PostgreSQL 13 and MD5 authentication to support the Scala rollback path.
+1. Start PostgreSQL with a database called `tadvidya`. Use an existing instance or start a dedicated development container.
 
    ```sh
    docker run -d --name tadvidya-local-postgres \
      -p 127.0.0.1:5432:5432 \
      -e POSTGRES_USER=tadvidya_local \
      -e POSTGRES_PASSWORD=tadvidya_local_dev \
-     -e POSTGRES_DB=tadvidya \
-     -e POSTGRES_INITDB_ARGS=--auth-host=md5 postgres:13
+     -e POSTGRES_DB=tadvidya postgres:13
    ```
 
    If the container already exists, reuse it with `docker start tadvidya-local-postgres`.
@@ -63,7 +61,7 @@ A fresh database has an empty catalog. To add sample songs, POST the full record
 
 ## Adopt a Play-managed database
 
-Back up the existing catalog and rehearse on a copy. From `src/python/backend`, with `TADVIDYA_DATABASE_URL` pointing at the copy, run the checked adoption command. It compares the existing table, constraints, indexes, and ID sequence with revision `0001_catalog`, then records that revision in `public.alembic_version`. The existing songs and Play migration history are preserved.
+Back up the existing catalog and rehearse on a copy. To adopt either database, set `TADVIDYA_DATABASE_URL` to its connection URL and run the checked adoption command from `src/python/backend`. It compares the existing table, constraints, indexes, and ID sequence with revision `0001_catalog`, then records that revision in `public.alembic_version`. The existing songs and Play migration history are preserved.
 
 ```sh
 uv run --locked python -B -m adopt_schema
@@ -71,36 +69,9 @@ uv run --locked python -B -m alembic upgrade head
 uv run --locked python -B -m alembic check
 ```
 
-## Scala rollback setup
-
-To rehearse a rollback, stop FastAPI, then run Scala on port 9000 with the JDBC URL pointing at the same Play-managed database that FastAPI was using. This preserves songs created through either service. Keep the database at the verified baseline during the rehearsal.
-
-Use Java 8 and sbt 1.2.8 to start the Scala service. The legacy Play plugins resolved with a custom sbt repository file containing Maven Central and the sbt plugin archive. Save these lines to a local file, for example `/tmp/tadvidya-sbt-repositories`.
-
-```ini
-[repositories]
-local
-maven-central: https://repo.maven.apache.org/maven2/
-sbt-plugins: https://scala.jfrog.io/artifactory/api/download/sbt-plugin-releases/, [organization]/[module]/(scala_[scalaVersion]/)(sbt_[sbtVersion]/)[revision]/[type]s/[artifact](-[classifier]).[ext]
-```
-
-From the repository root, run the following with Java 8 selected. Use the same database name and credentials as FastAPI. The polling watcher avoids the native file watcher’s Apple Silicon compatibility issue.
-
-```sh
-cd src/scala/tadvidya
-sbt -Dsbt.repository.config=/tmp/tadvidya-sbt-repositories \
-  -Dsbt.override.build.repos=true \
-  '-Dslick.dbs.tadvidya.db.properties.url=jdbc:postgresql://127.0.0.1:5432/tadvidya?currentSchema=tadvidya' \
-  -Dslick.dbs.tadvidya.db.properties.user=tadvidya_local \
-  -Dslick.dbs.tadvidya.db.properties.password=tadvidya_local_dev \
-  'set play.sbt.PlayImport.PlayKeys.fileWatchService := play.dev.filewatch.FileWatchService.polling(1000)' \
-  'set play.sbt.PlayImport.PlayKeys.playDefaultAddress := "127.0.0.1"' \
-  run
-```
-
 ## End-to-end regression tests
 
-Run these tests against the React app, API, and a disposable PostgreSQL database. The suite makes real API requests and drives the React app in Chromium. Use the same suite to compare FastAPI and Scala.
+Run these tests against the React app, API, and a disposable PostgreSQL database. The suite makes real API requests and drives the React app in Chromium.
 
 From the repository root, with the stack running as described above:
 
@@ -112,7 +83,7 @@ python -m playwright install chromium
 python -B -m unittest discover -s tests/e2e -v
 ```
 
-The suite covers creating songs, reading back their details, title ordering, case-sensitive substring search and wildcard escaping, missing songs, and validation and duplicate responses. In the browser it covers browsing, filtering, opening a song, reading its metadata and lyrics, and returning home. Set `TADVIDYA_API_IMPLEMENTATION=scala` when running against Scala to check its original error responses.
+The suite covers creating songs, reading back their details, title ordering, case-sensitive substring search and wildcard escaping, missing songs, and validation and duplicate responses. In the browser it covers browsing, filtering, opening a song, reading its metadata and lyrics, and returning home.
 
 Each run creates uniquely named songs through the API. They remain in the database because the catalog has no delete endpoint. Use `TADVIDYA_WEB_URL` and `TADVIDYA_API_URL` to point the tests at a different instance. Point React at that API and allow the frontend origin in the API’s CORS settings.
 

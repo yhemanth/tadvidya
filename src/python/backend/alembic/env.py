@@ -17,7 +17,7 @@ def include_name(name, type_, parent_names):
     if type_ == "schema":
         return name == "tadvidya"
     if type_ == "table":
-        # Keep the legacy Play migration history for rollback.
+        # Preserve Play migration history in adopted catalogs.
         return name != "play_evolutions"
     return True
 

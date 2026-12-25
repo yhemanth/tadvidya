@@ -7,7 +7,6 @@ from playwright.sync_api import expect, sync_playwright
 
 FRONTEND_URL = os.environ.get("TADVIDYA_WEB_URL", "http://localhost:3000").rstrip("/")
 API_URL = os.environ.get("TADVIDYA_API_URL", "http://localhost:9000").rstrip("/")
-API_IMPLEMENTATION = os.environ.get("TADVIDYA_API_IMPLEMENTATION", "python")
 SONGS_PATH = "/v1/songs"
 
 
@@ -156,7 +155,6 @@ class CatalogRegressionTests(unittest.TestCase):
 
     def test_invalid_and_duplicate_requests_leave_catalog_unchanged(self):
         before = ok_json(self.api.get(SONGS_PATH))
-        is_scala = API_IMPLEMENTATION == "scala"
         invalid_prefix = f"Invalid {uuid4().hex}"
         invalid_payloads = (
             ({"title": invalid_prefix, "language": "Sanskrit"}, "composer"),
@@ -166,17 +164,16 @@ class CatalogRegressionTests(unittest.TestCase):
         for payload, field in invalid_payloads:
             with self.subTest(payload=payload):
                 response = self.api.post(SONGS_PATH, data=payload)
-                self.assertEqual(response.status, 500 if is_scala else 400)
-                if not is_scala:
-                    errors = response.json()["detail"]
-                    self.assertTrue(any(error["field"] == field and error["message"] for error in errors))
+                self.assertEqual(response.status, 400)
+                errors = response.json()["detail"]
+                self.assertTrue(any(error["field"] == field and error["message"] for error in errors))
 
         malformed = self.api.post(
             SONGS_PATH, data=b'{"title":', headers={"Content-Type": "application/json"}
         )
         self.assertEqual(malformed.status, 400)
         duplicate = self.api.post(SONGS_PATH, data=self.full_song)
-        self.assertEqual(duplicate.status, 500 if is_scala else 409)
+        self.assertEqual(duplicate.status, 409)
         self.assertEqual(ok_json(self.api.get(SONGS_PATH)), before)
 
     def test_browser_origin_can_preflight_song_creation(self):
