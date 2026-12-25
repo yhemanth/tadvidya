@@ -219,3 +219,8 @@ class CatalogRegressionTests(unittest.TestCase):
         page.get_by_role("link", name="Home", exact=True).click()
         expect(page).to_have_url(f"{FRONTEND_URL}/")
         expect(minimal_song).to_be_visible()
+
+        minimal_song.click()
+        expect(page).to_have_url(f"{FRONTEND_URL}/songs/{self.created_minimal['id']}")
+        expect(page.get_by_role("heading", name=f"Song Title: {self.minimal_song['title']}")).to_be_visible()
+        expect(page.get_by_text("Lyrics are unavailable for this composition.", exact=True)).to_be_visible()

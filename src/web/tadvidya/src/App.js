@@ -191,7 +191,9 @@ class SongDetails extends Component {
                     Lyrics:
                 </h3>
                 <div>
-                    {this.breakIntoLines(sd.lyrics)}
+                    {sd.lyrics && sd.lyrics.trim()
+                        ? this.breakIntoLines(sd.lyrics)
+                        : <p>Lyrics are unavailable for this composition.</p>}
                 </div>
             </div>
         );
