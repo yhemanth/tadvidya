@@ -4,7 +4,7 @@ Tadvidya is a personal project for exploring Carnatic music through a catalog of
 
 ## What the app does today
 
-The home page lists compositions by title and shows their raagam and composer. Search matches a substring of the title and is currently case-sensitive. Each result links to a detail page with the composition’s raagam, taalam, composer, language, and lyrics. The web app supports browsing and searching. Imports use the API directly.
+The home page offers title search and a catalog grouped by raagam or composer. Each group shows its song count and opens a filtered listing. Title search matches a case-sensitive substring. Each result links to a detail page with the composition’s raagam, taalam, composer, language, and lyrics. The web app supports browsing and searching. Imports use the API directly.
 
 | Directory | Role |
 | --- | --- |

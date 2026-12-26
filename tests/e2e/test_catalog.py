@@ -1,5 +1,6 @@
 import os
 import unittest
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
@@ -37,15 +38,15 @@ class CatalogRegressionTests(unittest.TestCase):
         cls.marker = f"Tadvidya E2E {uuid4().hex}"
         cls.full_song = {
             "title": f"{cls.marker} Zulu",
-            "composer": "Regression Composer",
+            "composer": f"{cls.marker} & Co",
             "language": "Sanskrit",
-            "raagam": "Hamsadhwani",
+            "raagam": f"Hamsadhwani {cls.marker[-8:]}",
             "taalam": "Aadi",
             "lyrics": "First regression lyric+Second regression lyric",
         }
         cls.minimal_song = {
             "title": f"{cls.marker} Alpha",
-            "composer": "Regression Composer",
+            "composer": cls.full_song["composer"],
             "language": "Telugu",
         }
         # Insert in reverse title order so ordering by insertion can't pass.
@@ -191,36 +192,61 @@ class CatalogRegressionTests(unittest.TestCase):
         page = browser.new_page()
         page.goto(FRONTEND_URL)
 
-        expect(page.get_by_role("heading", name="Tadvidya", exact=False)).to_be_visible()
-        full_song = page.get_by_role("link", name=self.full_song["title"], exact=True)
-        minimal_song = page.get_by_role("link", name=self.minimal_song["title"], exact=True)
-        expect(full_song).to_be_visible()
-        expect(minimal_song).to_be_visible()
-
-        search = page.get_by_role("textbox", name="Find Songs:")
-        search.fill(f"{self.marker} no such song")
-        page.get_by_role("button", name="Go", exact=True).click()
-        expect(page.get_by_role("row")).to_have_count(1)
-        expect(page.get_by_role("columnheader", name="Song Title")).to_be_visible()
-
-        search.fill(f"{self.marker} Zulu")
-        page.get_by_role("button", name="Go", exact=True).click()
-        expect(page.get_by_role("row")).to_have_count(2)
+        expect(page.get_by_role("heading", name="Discover Carnatic compositions.")).to_be_visible()
+        raagam = self.full_song["raagam"]
+        raagam_card = page.get_by_role("link", name=f"{raagam} 1 song", exact=True)
+        expect(raagam_card).to_be_visible()
+        raagam_card.click()
+        expect(page).to_have_url(f"{FRONTEND_URL}/songs?{urlencode({'raagam': raagam})}")
+        full_song = page.get_by_role("link", name=self.full_song["title"], exact=False)
+        minimal_song = page.get_by_role("link", name=self.minimal_song["title"], exact=False)
         expect(full_song).to_be_visible()
         expect(minimal_song).to_have_count(0)
+        page.reload()
+        expect(full_song).to_be_visible()
+
+        page.get_by_role("link", name="Browse catalog").click()
+        composer_switch = page.get_by_role("button", name="Composer", exact=True)
+        composer_switch.click()
+        expect(composer_switch).to_have_attribute("aria-pressed", "true")
+        page.get_by_role("link", name=f"{self.full_song['composer']} 2 songs", exact=True).click()
+        expect(page.get_by_role("heading", name=self.full_song["composer"], exact=True)).to_be_visible()
+        expect(full_song).to_be_visible()
+        expect(minimal_song).to_be_visible()
+        page.go_back()
+        expect(composer_switch).to_have_attribute("aria-pressed", "true")
+
+        search = page.get_by_role("textbox", name="Search by song title")
+        search.fill(f"{self.marker} & no such song")
+        search.press("Enter")
+        expect(page.get_by_text("No songs match your search.")).to_be_visible()
+        expect(search).to_have_value(f"{self.marker} & no such song")
+
+        search.fill(f"{self.marker} Zulu")
+        page.get_by_role("button", name="Search", exact=True).click()
+        expect(full_song).to_be_visible()
+        expect(minimal_song).to_have_count(0)
+        results_url = page.url
         full_song.click()
         expect(page).to_have_url(f"{FRONTEND_URL}/songs/{self.created_full['id']}")
-        expect(page.get_by_role("heading", name=f"Song Title: {self.full_song['title']}")).to_be_visible()
-        for field in ("raagam", "taalam", "composer", "language"):
-            expect(page.get_by_role("cell", name=self.full_song[field], exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name=self.full_song["title"], exact=True)).to_be_visible()
+        for field in ("raagam", "composer"):
+            expect(page.get_by_role("link", name=self.full_song[field], exact=True)).to_be_visible()
+        for field in ("taalam", "language"):
+            expect(page.get_by_text(self.full_song[field], exact=True)).to_be_visible()
         for line in self.full_song["lyrics"].split("+"):
             expect(page.get_by_text(line, exact=True)).to_be_visible()
 
-        page.get_by_role("link", name="Home", exact=True).click()
-        expect(page).to_have_url(f"{FRONTEND_URL}/")
+        page.get_by_role("link", name="Back to results").click()
+        expect(page).to_have_url(results_url)
+        expect(full_song).to_be_visible()
+        page.get_by_role("link", name="All songs", exact=True).click()
         expect(minimal_song).to_be_visible()
 
         minimal_song.click()
         expect(page).to_have_url(f"{FRONTEND_URL}/songs/{self.created_minimal['id']}")
-        expect(page.get_by_role("heading", name=f"Song Title: {self.minimal_song['title']}")).to_be_visible()
+        expect(page.get_by_role("heading", name=self.minimal_song["title"], exact=True)).to_be_visible()
         expect(page.get_by_text("Lyrics are unavailable for this composition.", exact=True)).to_be_visible()
+        page.get_by_role("link", name=self.full_song["composer"], exact=True).click()
+        expect(full_song).to_be_visible()
+        expect(minimal_song).to_be_visible()
