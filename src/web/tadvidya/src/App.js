@@ -8,6 +8,7 @@ const facets = [
   { key: 'raagam', label: 'Raagam', plural: 'raagams', icon: '♫' },
   { key: 'composer', label: 'Composer', plural: 'composers', icon: '✎' },
 ];
+const heroWords = ['Discover', 'Explore', 'Experience'];
 
 function songCount(count) {
   return `${count.toLocaleString()} ${count === 1 ? 'song' : 'songs'}`;
@@ -92,6 +93,31 @@ function Brand() {
   );
 }
 
+function Hero({ onSearch }) {
+  const [paused, setPaused] = useState(false);
+
+  return (
+    <section className="hero">
+      <div className="hero-content">
+        <h1>
+          <span className="visually-hidden">Discover, explore, and experience Carnatic compositions</span>
+          <span aria-hidden="true">
+            <span className="hero-words" data-paused={paused}>
+              {heroWords.map(word => <span key={word}>{word}</span>)}
+            </span>
+            <em>Carnatic compositions</em>
+          </span>
+        </h1>
+        <SearchForm onSearch={onSearch} />
+      </div>
+      <button className="hero-motion" type="button" onClick={() => setPaused(!paused)}
+        aria-label={paused ? 'Resume rotating headline' : 'Pause rotating headline'}>
+        <span aria-hidden="true">{paused ? '▶' : 'Ⅱ'}</span>
+      </button>
+    </section>
+  );
+}
+
 function PagePosition({ location: { pathname, search } }) {
   const previous = useRef(pathname + search);
   useEffect(() => {
@@ -126,14 +152,7 @@ function Home({ history, location }) {
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-content">
-          <p className="eyebrow">The Carnatic song catalog</p>
-          <h1>Discover Carnatic<br className="hero-break" /> <em>compositions.</em></h1>
-          <p className="hero-description">Find a song you heard, read its lyrics, and explore the raagams and composers behind it.</p>
-          <SearchForm onSearch={q => history.push(listingUrl(q ? { q } : {}))} />
-        </div>
-      </section>
+      <Hero onSearch={q => history.push(listingUrl(q ? { q } : {}))} />
       <section className="browse-section" aria-labelledby="browse-title">
         <div className="section-heading">
           <div>

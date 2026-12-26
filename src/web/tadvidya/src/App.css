@@ -73,17 +73,25 @@
 .skip-link:focus { transform: none; }
 
 .hero {
+  position: relative;
   overflow: hidden;
   border-radius: 22px;
   background: var(--plum);
   background-image: linear-gradient(90deg, var(--plum) 4%, #291621 29%, rgba(41, 22, 33, .33) 66%, transparent 100%),
     url('./veena-hero.jpg');
   background-size: cover;
-  background-position: center;
+  background-position: center 58%;
   color: #fff7ee;
 }
 
-.hero-content { padding: clamp(36px, 5.5vw, 76px); }
+.hero-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  min-height: 252px;
+  padding: 18px clamp(24px, 5.5vw, 76px);
+}
 .eyebrow {
   margin: 0 0 14px;
   color: var(--wine);
@@ -92,12 +100,39 @@
   letter-spacing: .16em;
   text-transform: uppercase;
 }
-.hero .eyebrow { color: #e8b98d; }
-
 h1, h2 { margin: 0; font-family: var(--serif); font-weight: 500; letter-spacing: -.047em; }
-.hero h1 { font-size: clamp(2.85rem, 6.4vw, 5.45rem); line-height: .99; }
-.hero h1 em { color: #efc3a0; font-weight: inherit; }
-.hero-description { max-width: 390px; margin: 20px 0 26px; color: #f2ded5; line-height: 1.55; }
+.hero h1 { font-size: clamp(2.15rem, 4.1vw, 4rem); line-height: 1; }
+.hero h1 em { display: block; color: #efc3a0; font-weight: inherit; }
+.hero-words { display: grid; }
+.hero-words > span {
+  grid-area: 1 / 1;
+  animation: hero-word-cycle 12s linear infinite;
+}
+.hero-words > span:nth-child(2) { animation-delay: -8s; }
+.hero-words > span:nth-child(3) { animation-delay: -4s; }
+.hero-words[data-paused="true"] > span { animation-play-state: paused; }
+
+@keyframes hero-word-cycle {
+  0%, 30% { opacity: 1; transform: translateY(0); }
+  33.33% { opacity: 0; transform: translateY(-.12em); }
+  34%, 97% { opacity: 0; transform: translateY(.12em); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.hero-motion {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #fff7ee66;
+  border-radius: 50%;
+  background: #291621cc;
+  color: #fff7ee;
+  font-size: .8rem;
+}
+.hero-motion:hover { background: var(--wine); }
+.hero-motion:focus-visible { outline-color: #fff7ee; }
 
 .search-form {
   display: flex;
@@ -275,10 +310,10 @@ h1, h2 { margin: 0; font-family: var(--serif); font-weight: 500; letter-spacing:
     background-image: linear-gradient(90deg, #291621f2, #2916218c), url('./veena-hero.jpg');
     background-position: 64% center;
   }
-  .hero-content { padding: 34px 20px; }
-  .hero h1 { font-size: clamp(2.55rem, 9.1vw, 3.8rem); }
-  .hero-description { margin: 16px 0 22px; }
-  .hero-break, .search-form button span { display: none; }
+  .hero-content { min-height: 174px; gap: 12px; padding: 16px; }
+  .hero h1 { font-size: clamp(1.6rem, 7vw, 2.35rem); }
+  .hero-motion { right: 8px; top: 8px; }
+  .search-form button span { display: none; }
   .search-form { gap: 9px; }
   .search-form button { padding-inline: 10px; }
   .search-icon { margin-left: 7px; }
@@ -290,4 +325,6 @@ h1, h2 { margin: 0; font-family: var(--serif); font-weight: 500; letter-spacing:
 
 @media (prefers-reduced-motion: reduce) {
   .facet-card, .song-row { transition: none; }
+  .hero-words > span { animation: none; }
+  .hero-words > span:not(:first-child), .hero-motion { display: none; }
 }

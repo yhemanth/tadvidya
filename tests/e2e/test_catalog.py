@@ -192,7 +192,7 @@ class CatalogRegressionTests(unittest.TestCase):
         page = browser.new_page()
         page.goto(FRONTEND_URL)
 
-        expect(page.get_by_role("heading", name="Discover Carnatic compositions.")).to_be_visible()
+        expect(page.get_by_role("heading", name="Discover, explore, and experience Carnatic compositions")).to_be_visible()
         raagam = self.full_song["raagam"]
         raagam_card = page.get_by_role("link", name=f"{raagam} 1 song", exact=True)
         expect(raagam_card).to_be_visible()
