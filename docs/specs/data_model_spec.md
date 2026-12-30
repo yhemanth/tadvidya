@@ -8,7 +8,7 @@ A song is the core entity of Tadvidya. It is a Carnatic music composition. The `
 - Language: String
 - Composer: entity
 - Genre: entity
-- Raga: entity
+- Raga: single-raga or `Ragamalika` classification, with an optional default raga reference for inheritance
 - Tala: entity
 - Deity: entity
 - Lyrics: entity
@@ -16,11 +16,19 @@ A song is the core entity of Tadvidya. It is a Carnatic music composition. The `
 - Tidbits: entity, nullable
 - Tags: optional assignments to reusable values under predefined keys
 
+### Raga assignments
+
+For a single-raga song, the song revision has a default raga and displays its name as the overall raga. A ragamalika displays `Ragamalika` as the overall raga. Its individual ragas are assigned to sections, such as charanams. The default can be empty for a ragamalika.
+
+Each section uses its own raga override when present, then the nearest ancestor's override, then the revision's default raga. If an individual line needs its own raga, it can be represented as a child section containing that line's phrases. The UI can display the child section as a line under its parent. At publication, every section containing lyrics must resolve to a raga.
+
+The song's list of individual ragas follows the order in which they are first used in the lyrics. Browse and search can find a ragamalika by its overall classification or by any individual raga it uses.
+
 ### Drafts and publication
 
 The creator and importer can save incomplete revisions in the same relational tables used for published content. Every revision must have an ID and a valid song reference. Required business fields can be empty in a draft. Any supplied reference must point to a valid record.
 
-Publishing requires values for every business field the spec defines as required, including the song's name, language, composer, genre, raga, tala, and deity. The revision must also have nonempty lyrics and an approved English meaning for those exact lyrics. Every phrase without a translation exemption must link to a nonblank passage in that meaning. Editorial approval covers translation quality.
+Publishing requires values for every business field the spec defines as required, including the song's name, language, composer, genre, raga classification, tala, and deity. Raga assignments must meet the section coverage rule above. The revision must also have nonempty lyrics and an approved English meaning for those exact lyrics. Every phrase without a translation exemption must link to a nonblank passage in that meaning. Editorial approval covers translation quality.
 
 FastAPI validates the revision on Publish and reports missing fields and uncovered phrase IDs to the creator. PostgreSQL enforces publication requirements with a deferred constraint trigger that checks the published pointer's target at commit, including that the revision belongs to the song. Validation and the pointer update happen in one transaction.
 
@@ -47,16 +55,31 @@ There are a set of genres that a Carnatic composition belongs to. A genre entity
 
 ## Raga
 
-A highly technical melodic structure that provides a framework for how a composition sounds. Attributes:
+A highly technical melodic structure that provides a framework for how a composition sounds. Its attributes include the following.
 
 - Name: string
-- Parent: Raga, nullable if there is no parent, called a Melakartha raga. If a parent exists, it is called a Janya raga.
-- Aarohanam: string, a set of notes that define an ascending structure for the raga. While it is a string, it can only be composed of a set of characters - which represent one of the set of musical notes, differentiating between flat & sharp notes.
-- Avarohanam: string, a set of notes that define an descending structure for the raga. Same restrictions on content as for Aarohanam.
+- Type, either `Melakartha` or `Janya`
+- Parent, nullable reference to a raga
+- `parent_unknown`, flag for an explicitly unknown Janya parent
+- Aarohanam and avarohanam, text fields containing ordered svara sequences for the ascending and descending structures
 - Description: text
 - Translation: what the name translates to in English, nullable
 - Inventor: Composer, nullable
 - Thumbnail: image encoding, nullable, a creative representation of the raga maybe inspired by its meaning.
+
+### Parent and editorial notes
+
+| Type | Parent | `parent_unknown` |
+| --- | --- | --- |
+| Melakartha | Empty | No |
+| Janya with an identified parent | Required | No |
+| Janya with an unknown parent | Empty | Yes |
+
+A draft can leave the Janya parent undecided. Before publication, the editor must select a parent or explicitly mark it unknown. Catalog attributes can carry optional free-text editorial notes. A note on the parent field can explain a dispute or list proposed parents.
+
+### Scale notation and validation
+
+The application service parses both scale fields as ordered sequences of tokens, using the same validation for creator edits and imports. For each token it checks the svara, its allowed variant (such as `G1` or `G2` for Gandharam), and any octave marker. An unmarked token represents the middle octave. Lower and upper octave markers must use the notation defined by the service. The service preserves the sequence order and identifies the offending token in validation errors.
 
 ## Tala
 
@@ -64,6 +87,8 @@ A rhythmic beat cycle the song is set to. Attributes:
 
 - Name: string
 - Description: text
+
+Pass 2 will revisit expanded tala details and how to pair raga and tala across alternate musical settings. The first pass uses the song revision's existing tala reference.
 
 ## Deity
 
@@ -82,11 +107,14 @@ Each lyric version has a stable ID and an ordered list of sections.
 
 ## Section
 
-A named segment, such as the pallavi, with a stable ID and a reference to its lyric version.
+A segment with a stable ID and a reference to its lyric version. A section can be a named segment such as the pallavi or a line within a larger section.
 
-- Name, string
-- Position, integer, unique within the lyric version (`UNIQUE (lyric_version_id, position)`)
-- Phrases, ordered by position within the section
+- Name, string, optional for line-level child sections
+- Parent section, optional, in the same lyric version. Section nesting is acyclic.
+- Position, integer, unique among siblings. Top-level positions are unique within the lyric version.
+- Child sections, ordered by position. A subdivided section stores its phrases in its children.
+- Phrases, ordered by position within a section that has no children
+- Raga override, optional reference to a raga for this section in the song revision
 
 ## Phrase
 
@@ -151,10 +179,6 @@ A tidbit with no contextual link appears with the song's general tidbits. Which 
 ## Open issues
 
 These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions. When an issue is resolved, record the decision in the relevant section. The [product vision](../product/vision.md) defines the use cases and publication criteria.
-
-### DM-05 — Raga, tala, and alternate settings
-
-How should a composition represent multiple ragas, section-level assignments, and alternate musical settings? Consider ordered raga associations for ragamalikas and define when raga and tala belong to a shared setting so they stay paired. Give raga classification an explicit value so an unknown parent and a disputed assignment can be represented. If the scale fields are validated, define an ordered svara notation with variants and octave markers. Decide which tala details are needed for the experience and which can wait. See the Music Academy's examples of [ragamalikas](https://musicacademymadras.in/catalogue/files/journals/Vol.70_1999.pdf#page=111) and [differing classifications of Anandabhairavi](https://musicacademymadras.in/catalogue/files/jindex/Vol%2081_2010-73-78.pdf#page=1).
 
 ### DM-06 — Composition identity, transliteration, and search
 
