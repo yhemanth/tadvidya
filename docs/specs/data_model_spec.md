@@ -20,7 +20,7 @@ A song is the core entity of Tadvidya. It is a Carnatic music composition. The `
 
 The creator and importer can save incomplete revisions in the same relational tables used for published content. Every revision must have an ID and a valid song reference. Required business fields can be empty in a draft. Any supplied reference must point to a valid record.
 
-Publishing requires values for every business field the spec defines as required, including the song's name, language, composer, genre, raga, tala, and deity. The revision must also have nonempty lyrics and an approved English meaning for those exact lyrics. Every phrase that requires translation must have a nonblank translation in that meaning. Coverage is computed from the lyric phrases and their translation links. An explicit exemption, such as for solfa, excludes a phrase from this check. Editorial approval covers translation quality.
+Publishing requires values for every business field the spec defines as required, including the song's name, language, composer, genre, raga, tala, and deity. The revision must also have nonempty lyrics and an approved English meaning for those exact lyrics. Every phrase without a translation exemption must link to a nonblank passage in that meaning. Editorial approval covers translation quality.
 
 FastAPI validates the revision on Publish and reports missing fields and uncovered phrase IDs to the creator. PostgreSQL enforces publication requirements with a deferred constraint trigger that checks the published pointer's target at commit, including that the revision belongs to the song. Validation and the pointer update happen in one transaction.
 
@@ -75,37 +75,53 @@ A Hindu god or goddess the song is chiefly composed on.
 
 ## Lyrics
 
-Attributes:
+Each lyric version has a stable ID and an ordered list of sections.
 
-- source: URL, nullable, if the lyrics were taken from a specific source for attribution
-- sections: entity; An ordered list of segments within the song. Carnatic compositions have a fairly organized structure for the most part and people recognize these with their names.
+- Source URL, nullable, for attribution
+- Sections, ordered by position within the lyric version
 
 ## Section
 
-A segment within a song. Attributes:
+A named segment, such as the pallavi, with a stable ID and a reference to its lyric version.
 
-- Name: string
-- Order: int, the position where this segment comes within the song.
-- Phrases: An ordered list of entities
+- Name, string
+- Position, integer, unique within the lyric version (`UNIQUE (lyric_version_id, position)`)
+- Phrases, ordered by position within the section
 
 ## Phrase
 
-- Order: int, position within a segment
-- value: string
+A phrase has a stable ID and a reference to its section. Reordering phrases changes their positions while preserving their IDs and translation links.
+
+- Position, integer, unique within the section (`UNIQUE (section_id, position)`)
+- Value, string
+- `translation_exemption_reason`, nullable. `NULL` means the phrase requires translation. A reason such as `solfa` exempts it from the publication coverage check.
 
 ## Meaning
 
 A translation of a specific lyric version into a target language. For now, we only support translation into English, but we want to keep this open.
 
-- Language: String
-- source: URL, nullable, if the lyrics were taken from a specific source for attribution.
-- Phrase meanings: An ordered list of entities
+- Language, string
+- Source URL, nullable, for attribution
+- Meaning passages, each linked to one or more source phrases when used in the lyric display
 
-## Phrase meaning
+## Meaning passage
 
-- Phrase: entity, the phrase being translated. It must belong to the same lyric version as the meaning.
-- value: string, the meaning of the phrase in the target language.
-- notes: text, nullable, any explanatory notes for the translation
+A single explanation with its own ID and a reference to its meaning. Several phrases can link to the same passage. The API returns the same passage ID for each linked phrase, so selecting any of them highlights the shared explanation. Display order follows the section and phrase positions in the lyrics.
+
+- Value, string, the explanation in the target language
+- Notes, text, nullable
+
+### Phrase-to-passage links
+
+Each link requires `lyric_version_id`, `phrase_id`, `meaning_id`, and `passage_id`. PostgreSQL enforces these composite foreign keys on every saved link, including links in drafts.
+
+| Link columns | Referenced key |
+| --- | --- |
+| `(lyric_version_id, phrase_id)` | `(lyric_version_id, id)` on `phrases` |
+| `(lyric_version_id, meaning_id)` | `(lyric_version_id, id)` on `meanings` |
+| `(meaning_id, passage_id)` | `(meaning_id, id)` on `meaning_passages` |
+
+Each referenced key is unique. The phrase's lyric version must also match its section's version through a composite foreign key from `(lyric_version_id, section_id)` to the unique `(lyric_version_id, id)` on `sections`. The link therefore ties a phrase to a passage in a meaning of the same lyric version. `UNIQUE (meaning_id, phrase_id)` allows at most one passage per phrase within a meaning. Several phrase links can share a passage, with no adjacency constraint.
 
 ## Tidbit
 
@@ -115,10 +131,6 @@ A translation of a specific lyric version into a target language. For now, we on
 ## Open issues
 
 These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions. When an issue is resolved, record the decision in the relevant section. The [product vision](../product/vision.md) defines the use cases and publication criteria.
-
-### DM-02 — Lyric versions and phrase alignment
-
-Use stable section and phrase IDs, with positions unique within each parent. Define the database keys that keep a meaning's phrase links within its lyric version, how to handle an explanation that spans adjacent phrases, and how to record translation exemptions for passages such as solfa. Consider deriving display order from the source phrases.
 
 ### DM-03 — Places, deities, themes, and tidbits
 
