@@ -101,8 +101,19 @@ A phrase has a stable ID and a reference to its section. Reordering phrases chan
 A translation of a specific lyric version into a target language. For now, we only support translation into English, but we want to keep this open.
 
 - Language, string
-- Source URL, nullable, for attribution
 - Meaning passages, each linked to one or more source phrases when used in the lyric display
+- Citations, optional collection of references that support this meaning
+
+## Citation
+
+A citation belongs to one meaning. A meaning can have multiple citations.
+
+- `meaning_id`, required reference to the meaning
+- `type`, required value from a fixed list, initially `web` and `book`
+- `reference`, required text that lets a reader find the source. A web reference contains a URL. A book reference contains an ISBN or enough bibliographic detail to identify the book if it has no ISBN.
+- `confidence`, optional editor or reviewer assessment of how well the source supports this meaning. The values are `high`, `medium`, and `low`, with `NULL` for an unset assessment.
+
+FastAPI checks that the reference is nonblank and appropriate for the citation type before saving. PostgreSQL stores the reference as text and enforces its presence and the relationship to the meaning.
 
 ## Meaning passage
 
@@ -140,10 +151,6 @@ A tidbit with no contextual link appears with the song's general tidbits. Which 
 ## Open issues
 
 These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions. When an issue is resolved, record the decision in the relevant section. The [product vision](../product/vision.md) defines the use cases and publication criteria.
-
-### DM-04 — Citations, uncertainty, and interpretation
-
-What can a citation support, and how do we show disagreement? Consider reusable source records with locators such as a page or section, and allow multiple citations where a lyric or meaning version, a historical claim, or an attribution needs them. Define how editors distinguish documented claims, traditional accounts, and interpretations. Decide how to represent unknown or approximate biographical dates and disputed attributions.
 
 ### DM-05 — Raga, tala, and alternate settings
 
