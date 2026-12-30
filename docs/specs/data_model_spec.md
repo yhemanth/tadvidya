@@ -2,7 +2,7 @@
 
 ## Song
 
-A song is the core entity of Tadvidya. It is a Carnatic music composition. Attributes of a song are links to other core entities that we will describe below. A song contains the following business attributes:
+A song is the core entity of Tadvidya. It is a Carnatic music composition. The `songs` table holds its stable ID and a nullable pointer to its published revision. The `song_revisions` table stores the following business attributes:
 
 - Name: String
 - Language: String
@@ -15,6 +15,16 @@ A song is the core entity of Tadvidya. It is a Carnatic music composition. Attri
 - Meaning: entity
 - Tidbits: entity, nullable
 - Tags: free-formatted list of key-value pairs that augment metadata of a song and can be used for querying, nullable
+
+### Drafts and publication
+
+The creator and importer can save incomplete revisions in the same relational tables used for published content. Every revision must have an ID and a valid song reference. Required business fields can be empty in a draft. Any supplied reference must point to a valid record.
+
+Publishing requires values for every business field the spec defines as required, including the song's name, language, composer, genre, raga, tala, and deity. The revision must also have nonempty lyrics and an approved English meaning for those exact lyrics. Every phrase that requires translation must have a nonblank translation in that meaning. Coverage is computed from the lyric phrases and their translation links. An explicit exemption, such as for solfa, excludes a phrase from this check. Editorial approval covers translation quality.
+
+FastAPI validates the revision on Publish and reports missing fields and uncovered phrase IDs to the creator. PostgreSQL enforces publication requirements with a deferred constraint trigger that checks the published pointer's target at commit, including that the revision belongs to the song. Validation and the pointer update happen in one transaction.
+
+PostgreSQL prevents changes to a revision and its lyric and meaning content once published. The creator edits a new revision, and changes to the lyrics must have approved coverage for the new lyric version before it can replace the published revision. Browse, search, direct links, and related songs use only the published revision. A song with no published revision is private to the editorial workflow.
 
 ## Composer
 
@@ -85,7 +95,7 @@ A segment within a song. Attributes:
 
 ## Meaning
 
-A translation of the song into a target language. For now, we only support translation into English, but we want to keep this open.
+A translation of a specific lyric version into a target language. For now, we only support translation into English, but we want to keep this open.
 
 - Language: String
 - source: URL, nullable, if the lyrics were taken from a specific source for attribution.
@@ -93,7 +103,7 @@ A translation of the song into a target language. For now, we only support trans
 
 ## Phrase meaning
 
-- Phrase: entity, the phrase being translated.
+- Phrase: entity, the phrase being translated. It must belong to the same lyric version as the meaning.
 - value: string, the meaning of the phrase in the target language.
 - notes: text, nullable, any explanatory notes for the translation
 
@@ -104,15 +114,11 @@ A translation of the song into a target language. For now, we only support trans
 
 ## Open issues
 
-These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions and record the decision here when each is resolved. The [product vision](../product/vision.md) defines the use cases and publication criteria.
-
-### DM-01 — Publication and drafts
-
-Which fields count as basic metadata, and what makes a composition ready to publish? Consider accepting incomplete imports as drafts and publishing only when the selected lyrics are nonempty and an approved English meaning covers every translatable phrase. Define how publication and edits are validated together so changed lyrics cannot leave stale meanings visible. Apply visibility consistently to browse, search, direct links, and related songs.
+These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions. When an issue is resolved, record the decision in the relevant section. The [product vision](../product/vision.md) defines the use cases and publication criteria.
 
 ### DM-02 — Lyric versions and phrase alignment
 
-Should each meaning belong to a specific lyric version, even if the first release exposes just one version per composition? Use stable section and phrase IDs, with positions unique within each parent. Define how the model prevents a meaning from linking to phrases from another version, handles an explanation that spans adjacent phrases, and marks passages such as solfa that need no translation. Consider deriving display order from the source phrases.
+Use stable section and phrase IDs, with positions unique within each parent. Define the database keys that keep a meaning's phrase links within its lyric version, how to handle an explanation that spans adjacent phrases, and how to record translation exemptions for passages such as solfa. Consider deriving display order from the source phrases.
 
 ### DM-03 — Places, deities, themes, and tidbits
 
