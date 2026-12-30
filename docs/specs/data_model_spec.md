@@ -14,7 +14,7 @@ A song is the core entity of Tadvidya. It is a Carnatic music composition. The `
 - Lyrics: entity
 - Meaning: entity
 - Tidbits: entity, nullable
-- Tags: free-formatted list of key-value pairs that augment metadata of a song and can be used for querying, nullable
+- Tags: optional assignments to reusable values under predefined keys
 
 ### Drafts and publication
 
@@ -123,18 +123,23 @@ Each link requires `lyric_version_id`, `phrase_id`, `meaning_id`, and `passage_i
 
 Each referenced key is unique. The phrase's lyric version must also match its section's version through a composite foreign key from `(lyric_version_id, section_id)` to the unique `(lyric_version_id, id)` on `sections`. The link therefore ties a phrase to a passage in a meaning of the same lyric version. `UNIQUE (meaning_id, phrase_id)` allows at most one passage per phrase within a meaning. Several phrase links can share a passage, with no adjacency constraint.
 
+## Tags
+
+`tag_keys` defines the allowed categories, including `theme`, `kshetra`, and `temple`. Each entry in `tags` has a stable ID, a key, a canonical label, and optional aliases. `song_tags` associates a song revision with a tag. A revision may have several values under the same key. A tag can lead readers to other songs whose published revisions use it.
+
+Composer and deity are direct song relationships. A search for a Dikshitar composition praising Shiva as lord of water can filter by composer and deity, then match `water` against tag labels or aliases. For *Jambupathe*, example assignments are `theme` = `Panchabhutam krithi — water`, `kshetra` = `Thiruvanikaval`, and `temple` = `Jambukeshwarar temple`. An unqualified clue can match any tag key. When the clue is identified as thematic, search can restrict the match to `theme`.
+
+These assignments describe a song's associations. Navigation directly between tags, such as from a temple to its kshetra, would require an explicit relationship between those values.
+
 ## Tidbit
 
-- value: text, nullable, any interesting fact about any aspect of the song. It could be a fact about the lyrics, a profound philosophical meaning, a historical connection, a mythological connection etc.
-- tag: free-formatted list of key-value pairs that augment metadata of a song and can be used for querying, nullable
+A tidbit belongs to a song revision and can capture a fact, story, or interpretation about the song. Its text is nullable. A tidbit can optionally point to a song attribute or to a specific tag assignment on that revision. For example, a note on water imagery can point to the revision's assignment of `Panchabhutam krithi — water` under `theme`. The database must ensure the assignment belongs to the same revision as the tidbit.
+
+A tidbit with no contextual link appears with the song's general tidbits. Which attributes and tag keys get contextual placement can be decided as tidbits are collected.
 
 ## Open issues
 
 These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions. When an issue is resolved, record the decision in the relevant section. The [product vision](../product/vision.md) defines the use cases and publication criteria.
-
-### DM-03 — Places, deities, themes, and tidbits
-
-Which relationships need to be searchable and traversable? Use the vision's *Jambupathe* example to decide how composer, deity, and thematic clues combine. Consider giving kshetras and recurring themes or philosophical concepts stable identities and defining roles where the distinction matters, such as a place depicted in the lyrics versus a place of composition. Decide which links can have multiple values and whether tidbits can attach to the composition, a section, or a phrase. Clarify which queries, if any, should rely on free-form tags.
 
 ### DM-04 — Citations, uncertainty, and interpretation
 
