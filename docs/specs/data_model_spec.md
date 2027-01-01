@@ -196,10 +196,6 @@ A tidbit with no contextual link appears with the song's general tidbits. Which 
 
 These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions. When an issue is resolved, record the decision in the relevant section. The [product vision](../product/vision.md) defines the use cases and publication criteria.
 
-### DM-07 — Browse and detail query performance
-
-The [API spec](api_spec.md#read-performance-dm-07) defines the read strategy and the measurements that will guide indexing and any denormalized song representation.
-
 ### DM-08 — Backfill and API cutover
 
 How should existing records transition to the richer model? Rehearse the Alembic migration on a copy, preserve IDs and raw imported values, and review ambiguous composer, raga, and tala mappings. Treat the existing plus-delimited lyrics as candidate lines for curation. The importer stops at the meaning section, so the stored text cannot establish phrase alignment or supply the missing meanings. Coordinate API and frontend changes with the backfill and explicitly decide when the publication rule applies to legacy entries.
