@@ -192,10 +192,10 @@ A tidbit belongs to a song revision and can capture a fact, story, or interpreta
 
 A tidbit with no contextual link appears with the song's general tidbits. Which attributes and tag keys get contextual placement can be decided as tidbits are collected.
 
-## Open issues
+## Catalog baseline and cutover
 
-These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions. When an issue is resolved, record the decision in the relevant section. The [product vision](../product/vision.md) defines the use cases and publication criteria.
+Develop the new data model, API, and editorial workflow on a feature branch with a fresh PostgreSQL database. Keep the existing catalog as an archive for reference during curation. The new catalog starts with a small, curated set of songs that meet the publication standard in the [product vision](../product/vision.md).
 
-### DM-08 — Backfill and API cutover
+Take each baseline song through drafting, editorial review, and publication using the regular workflow. Include a single-raga song and a ragamalika. Across the set, exercise shared meaning passages, a translation exemption, citations, and searchable aliases. Revise a published song and verify that readers continue to see the approved revision until its replacement is published.
 
-How should existing records transition to the richer model? Rehearse the Alembic migration on a copy, preserve IDs and raw imported values, and review ambiguous composer, raga, and tala mappings. Treat the existing plus-delimited lyrics as candidate lines for curation. The importer stops at the meaning section, so the stored text cannot establish phrase alignment or supply the missing meanings. Coordinate API and frontend changes with the backfill and explicitly decide when the publication rule applies to legacy entries.
+Once the workflow is verified, merge the code and schema into `master` and load the curated, published baseline into the new catalog. Before switching over, identify any existing public song links worth preserving and map them to their corresponding baseline entries.
