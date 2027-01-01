@@ -4,7 +4,7 @@
 
 A song is the core entity of Tadvidya. It is a Carnatic music composition. The `songs` table holds its stable ID and a nullable pointer to its published revision. The `song_revisions` table stores the following business attributes:
 
-- Name: String
+- Title: String
 - Language: String
 - Composer: entity
 - Genre: entity
@@ -15,6 +15,20 @@ A song is the core entity of Tadvidya. It is a Carnatic music composition. The `
 - Meaning: entity
 - Tidbits: entity, nullable
 - Tags: optional assignments to reusable values under predefined keys
+
+### Composition identity and titles
+
+A song keeps the same Tadvidya ID across revisions and corrections to its title, composer, or raga. Public links use this ID. The domain key combines title, composer, and raga. Use it to flag potential duplicates for editorial review, including when the overall raga is `Ragamalika`. Distinct compositions can share this combination. Remove the current title-only uniqueness constraint at cutover.
+
+Choose the conventional title that listeners recognize, with no fixed word count. *Jambupathe* and *Vathapi Ganapathim Bhajeham* illustrate conventional titles of different lengths. Store the approved title in canonical transliteration.
+
+### Canonical transliteration and search
+
+Tadvidya uses IAST for titles and lyrics across all song languages. Editors enter the canonical form and readers see that form with its diacritics. A macron marks a long vowel, as in `ā` for long `a`. Document language-specific distinctions in the editorial notation guide, including short and long `e` and `o` where applicable. Store canonical text in Unicode NFC.
+
+The search layer ranks exact canonical matches first and also matches titles and lyric phrases without diacritics. Apply the same case folding and diacritic removal to indexed text and queries. Curated aliases cover familiar variants that need more than diacritic removal. For example, `Siva` can match `Śiva` through diacritic-insensitive search, and `Shiva` through an alias. Search results display the canonical spelling.
+
+Acceptance examples cover finding a song by an alternate title, finding a song by a remembered lyric fragment typed without diacritics, and finding *Jambupathe* using the composer, deity, and water clue described under Tags.
 
 ### Raga assignments
 
@@ -28,7 +42,9 @@ The song's list of individual ragas follows the order in which they are first us
 
 The creator and importer can save incomplete revisions in the same relational tables used for published content. Every revision must have an ID and a valid song reference. Required business fields can be empty in a draft. Any supplied reference must point to a valid record.
 
-Publishing requires values for every business field the spec defines as required, including the song's name, language, composer, genre, raga classification, tala, and deity. Raga assignments must meet the section coverage rule above. The revision must also have nonempty lyrics and an approved English meaning for those exact lyrics. Every phrase without a translation exemption must link to a nonblank passage in that meaning. Editorial approval covers translation quality.
+Imports start as private drafts. An editor reviews and corrects their titles, lyrics, and metadata to Tadvidya's standards before publication. Source spellings may be retained as provenance. An editor can approve useful alternate spellings as search aliases. Source-specific record keys can be added when a repeat-import workflow needs them.
+
+Publishing requires values for every business field the spec defines as required, including the song's title, language, composer, genre, raga classification, tala, and deity. Raga assignments must meet the section coverage rule above. The revision must also have nonempty lyrics and an approved English meaning for those exact lyrics. Every phrase without a translation exemption must link to a nonblank passage in that meaning. Editorial approval covers translation quality.
 
 FastAPI validates the revision on Publish and reports missing fields and uncovered phrase IDs to the creator. PostgreSQL enforces publication requirements with a deferred constraint trigger that checks the published pointer's target at commit, including that the revision belongs to the song. Validation and the pointer update happen in one transaction.
 
@@ -134,14 +150,14 @@ A translation of a specific lyric version into a target language. For now, we on
 
 ## Citation
 
-A citation belongs to one meaning. A meaning can have multiple citations.
+A citation belongs to one meaning or one song revision. A meaning can have multiple citations. A song revision may cite a source that supports its metadata, such as the title, composer attribution, or raga.
 
-- `meaning_id`, required reference to the meaning
+- Owner, a required reference to the meaning or song revision the citation supports
 - `type`, required value from a fixed list, initially `web` and `book`
 - `reference`, required text that lets a reader find the source. A web reference contains a URL. A book reference contains an ISBN or enough bibliographic detail to identify the book if it has no ISBN.
-- `confidence`, optional editor or reviewer assessment of how well the source supports this meaning. The values are `high`, `medium`, and `low`, with `NULL` for an unset assessment.
+- `confidence`, optional editor or reviewer assessment of how well the source supports the cited meaning or song metadata. The values are `high`, `medium`, and `low`, with `NULL` for an unset assessment.
 
-FastAPI checks that the reference is nonblank and appropriate for the citation type before saving. PostgreSQL stores the reference as text and enforces its presence and the relationship to the meaning.
+FastAPI checks that the reference is nonblank and appropriate for the citation type before saving. PostgreSQL stores the reference as text and enforces its presence and the relationship to the cited meaning or revision.
 
 ## Meaning passage
 
@@ -179,10 +195,6 @@ A tidbit with no contextual link appears with the song's general tidbits. Which 
 ## Open issues
 
 These are review questions for future revisions of the spec. Use the issue IDs to refer to them across sessions. When an issue is resolved, record the decision in the relevant section. The [product vision](../product/vision.md) defines the use cases and publication criteria.
-
-### DM-06 — Composition identity, transliteration, and search
-
-What distinguishes two compositions with the same title, and how does a repeated import find the same record? Keep stable song IDs, define a source-specific import identity, and decide when to remove the existing unique title constraint. Choose a canonical display transliteration, preserve source spellings and useful aliases, and define separate search normalization. Use an alternate title, a remembered lyric fragment, and the *Jambupathe* clue as acceptance examples. Tune identification can be revisited separately.
 
 ### DM-07 — Browse and detail query performance
 
