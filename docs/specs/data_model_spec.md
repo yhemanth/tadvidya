@@ -198,7 +198,7 @@ These are review questions for future revisions of the spec. Use the issue IDs t
 
 ### DM-07 — Browse and detail query performance
 
-Which queries and catalog sizes should guide the initial indexes? Paginate summaries with deterministic ordering and load the richer content on the detail route. Index relationship columns used for reverse lookups, such as songs by composer or place. Batch-load detail collections to avoid one query per phrase or a join that multiplies phrases, meanings, and citations. Measure plans and response times on a representative catalog, including short search queries, before settling on trigram indexes or other search infrastructure.
+The [API spec](api_spec.md#read-performance-dm-07) defines the read strategy and the measurements that will guide indexing and any denormalized song representation.
 
 ### DM-08 — Backfill and API cutover
 
